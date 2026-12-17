@@ -1,0 +1,6 @@
+@ConexaoSolidaria.Api_HostAddress = http://localhost:5042
+
+GET {{ConexaoSolidaria.Api_HostAddress}}/weatherforecast/
+Accept: application/json
+
+###
