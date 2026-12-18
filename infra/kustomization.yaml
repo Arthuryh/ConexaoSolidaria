@@ -1,0 +1,51 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: conexao
+
+resources:
+  - k8s/mysql.yaml
+  - k8s/rabbitmq.yaml
+  - k8s/api.yaml
+  - k8s/worker.yaml
+  - k8s/prometheus.yaml
+  - k8s/grafana.yaml
+  - k8s/zabbix.yaml
+
+# O Secret conexao-segredos e o namespace sao provisionados antes do apply.
+configMapGenerator:
+  - name: conexao
+    literals:
+      - MYSQL_HOST=mysql
+      - RABBITMQ_HOST=rabbitmq
+      - ASPNETCORE_URLS=http://+:8080
+  - name: inicializacao-mysql
+    files:
+      - mysql/01-identidade.sql
+      - mysql/02-arrecadacao.sql
+      - mysql/03-acessos.sh
+  - name: prometheus
+    files:
+      - monitoramento/prometheus.yaml
+  - name: grafana
+    files:
+      - monitoramento/fonte.yaml
+      - monitoramento/paineis.yaml
+      - monitoramento/conexao.json
+  - name: zabbix
+    literals:
+      - POSTGRES_DB=zabbix
+      - POSTGRES_USER=zabbix
+      - DB_SERVER_HOST=zabbix-db
+      - ZBX_SERVER_HOST=zabbix-server
+      - PHP_TZ=America/Sao_Paulo
+
+patches:
+  - target:
+      kind: Deployment
+    patch: |-
+      - op: add
+        path: /spec/template/spec/automountServiceAccountToken
+        value: false
+      - op: add
+        path: /spec/template/spec/enableServiceLinks
+        value: false

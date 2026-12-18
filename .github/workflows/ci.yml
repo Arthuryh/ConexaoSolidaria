@@ -1,0 +1,24 @@
+name: Validar MVP
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+permissions:
+  contents: read
+jobs:
+  validar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - run: dotnet restore ConexaoSolidaria.slnx
+      - run: dotnet build ConexaoSolidaria.slnx -c Release --no-restore
+      - run: pwsh -File scripts/ambiente.ps1
+      - run: docker compose up -d --wait mysql
+      - run: pwsh -File scripts/testar.ps1
+      - run: docker build -f ConexaoSolidaria.Api/Dockerfile -t conexao-api:local .
+      - run: docker build -f ConexaoSolidaria.Worker/Dockerfile -t conexao-worker:local .

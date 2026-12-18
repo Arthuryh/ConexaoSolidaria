@@ -1,0 +1,12 @@
+CREATE DATABASE IF NOT EXISTS Identidade CHARACTER SET utf8mb4 COLLATE utf8mb4_0900_as_ci;
+
+CREATE TABLE IF NOT EXISTS Identidade.Usuario (
+    IdUsuario BIGINT NOT NULL AUTO_INCREMENT PRIMARY KEY,
+    NomeCompleto VARCHAR(180) NOT NULL,
+    Email VARCHAR(254) NOT NULL UNIQUE,
+    CPF VARCHAR(14),
+    SenhaHash VARCHAR(255) NOT NULL,
+    Perfil VARCHAR(20) NOT NULL,
+    CHECK (Perfil IN ('Doador', 'GestorONG')),
+    CHECK (Perfil <> 'Doador' OR CPF IS NOT NULL)
+) ENGINE=InnoDB;

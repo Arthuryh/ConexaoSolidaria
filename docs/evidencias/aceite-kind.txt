@@ -1,0 +1,11 @@
+﻿Campanha 6. Cadastro, perfis 401/403, edicao, meta, datas, status e painel conferidos.
+Inicial 100. IdDoacao e2d10387-6122-446a-9d10-b98185371d52
+deployment.apps/worker scaled
+pod/worker-756d587bfd-wd79p condition met
+Worker parado, HTTP 202, total 100, doacoes.v1 com requeue. {"idDoacao":"afbf1b80-0871-4fa3-add3-78b65c738910","idCampanha":6,"idDoador":4,"valorDoacao":50}
+deployment.apps/worker scaled
+Waiting for deployment "worker" rollout to finish: 0 of 1 updated replicas are available...
+deployment "worker" successfully rolled out
+Worker retomado. Total 150.
+Mesma mensagem afbf1b80-0871-4fa3-add3-78b65c738910 confirmada como duplicada. Total 150.
+Mensagem invalida encaminhada para doacoes.v1.erro.

@@ -1,0 +1,591 @@
+{
+  "info": {
+    "name": "Conexão Solidária | Demonstração local",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Selecione um ambiente local do Postman. Preencha GESTOR_SENHA e DOADOR_SENHA com os valores locais do .env e marque-os como sensíveis. Para o Kind, defina baseUrl como http://127.0.0.1:15042 após encaminhar a porta da API. Para trocar a conta de gestão, ajuste GESTOR_EMAIL. Mantenha os valores e os tokens tokenGestor e tokenDoador privados. Não compartilhe nem exporte o ambiente preenchido.\n\nExecute a coleção em ordem com o Worker ativo. O Runner consulta o total por até 20 tentativas adicionais, com intervalo de 500 ms. No envio manual, repita somente o GET se o processamento ainda estiver em andamento. Cada POST de doação cria uma nova intenção.\n\nNa demonstração manual, execute 01 a 07, pare o Worker e envie 08. Mostre a mensagem no RabbitMQ e repita 07 para comprovar os R$ 100. Retome o Worker e consulte 09. O total deve chegar a R$ 150. Para testar a reentrega com o mesmo identificador, use scripts/aceite.ps1."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:5042",
+      "type": "string"
+    },
+    {
+      "key": "GESTOR_EMAIL",
+      "value": "gestor@example.org",
+      "type": "string"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "if (!/^http:\\/\\/(localhost|127\\.0\\.0\\.1):[0-9]+$/.test(pm.variables.get('baseUrl'))) {",
+          "    throw new Error('Use a URL local da API sem barra final.');",
+          "}",
+          "if (!pm.environment.get('GESTOR_SENHA') || !pm.environment.get('DOADOR_SENHA')) {",
+          "    throw new Error('Selecione um ambiente local com GESTOR_SENHA e DOADOR_SENHA.');",
+          "}"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "01 | Cadastrar doador",
+      "request": {
+        "method": "POST",
+        "description": "Gera um novo e-mail fictício. O cadastro público cria o perfil Doador.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/doadores",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "doadores"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"nomeCompleto\": \"Ana Teste\",\n  \"cpf\": \"000.000.000-00\",\n  \"email\": \"{{emailDoador}}\",\n  \"senha\": \"{{DOADOR_SENHA}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const referencia = pm.variables.replaceIn('{{$guid}}');",
+              "pm.environment.set('emailDoador', 'ana-' + referencia + '@example.org');",
+              "pm.environment.set('referencia', referencia.slice(0, 8));",
+              "pm.environment.unset('idCampanha');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "pm.test('Doador cadastrado', function () {",
+              "    pm.expect(pm.response.json().idUsuario).to.be.above(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02 | Autenticar gestor",
+      "request": {
+        "method": "POST",
+        "description": "Obtém o JWT do gestor provisionado pela API.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{GESTOR_EMAIL}}\",\n  \"senha\": \"{{GESTOR_SENHA}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.unset('tokenGestor');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('JWT recebido', function () {",
+              "    const jwt = pm.response.json().token;",
+              "    pm.expect(typeof jwt === 'string' && jwt.split('.').length === 3).to.be.true;",
+              "    pm.environment.set('tokenGestor', jwt);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 | Autenticar doador",
+      "request": {
+        "method": "POST",
+        "description": "Usa a conta fictícia do passo 01.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "auth",
+            "login"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{emailDoador}}\",\n  \"senha\": \"{{DOADOR_SENHA}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.environment.unset('tokenDoador');"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "pm.test('JWT recebido', function () {",
+              "    const jwt = pm.response.json().token;",
+              "    pm.expect(typeof jwt === 'string' && jwt.split('.').length === 3).to.be.true;",
+              "    pm.environment.set('tokenDoador', jwt);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04 | Criar campanha",
+      "request": {
+        "method": "POST",
+        "description": "Gera as datas em UTC e cria uma campanha ativa com meta de R$ 900.",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{tokenGestor}}"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/campanhas",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "campanhas"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"titulo\": \"Acervo escolar {{referencia}}\",\n  \"descricao\": \"Livros para a comunidade\",\n  \"dataInicio\": \"{{dataInicio}}\",\n  \"dataFim\": \"{{dataFim}}\",\n  \"metaFinanceira\": 900,\n  \"status\": \"Ativa\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const agora = Date.now();",
+              "pm.environment.set('dataInicio', new Date(agora - 86400000).toISOString());",
+              "pm.environment.set('dataFim', new Date(agora + 86400000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "pm.test('Campanha criada', function () {",
+              "    const id = pm.response.json().idCampanha;",
+              "    pm.expect(id).to.be.above(0);",
+              "    pm.environment.set('idCampanha', id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 | Editar campanha",
+      "request": {
+        "method": "PUT",
+        "description": "Altera a meta para R$ 1.000.",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{tokenGestor}}"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/campanhas/{{idCampanha}}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "campanhas",
+            "{{idCampanha}}"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"titulo\": \"Acervo escolar {{referencia}}\",\n  \"descricao\": \"Livros para a comunidade\",\n  \"dataInicio\": \"{{dataInicio}}\",\n  \"dataFim\": \"{{dataFim}}\",\n  \"metaFinanceira\": 1000,\n  \"status\": \"Ativa\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 | Doar R$ 100",
+      "request": {
+        "method": "POST",
+        "description": "O Worker precisa estar ativo para processar a primeira doação.",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{tokenDoador}}"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/doacoes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "doacoes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"idCampanha\": {{idCampanha}},\n  \"valorDoacao\": 100\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 202', function () { pm.response.to.have.status(202); });",
+              "pm.test('Intenção publicada com identificador', function () {",
+              "    const id = pm.response.json().idDoacao;",
+              "    pm.expect(id).to.be.a('string').and.not.empty;",
+              "    pm.environment.set('idDoacao100', id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07 | Consultar R$ 100",
+      "request": {
+        "method": "GET",
+        "description": "Leia o total processado. Durante o ensaio, repita este GET após 08 com o Worker pausado.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/campanhas",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "campanhas"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const id = Number(pm.environment.get('idCampanha'));",
+              "const campanha = pm.response.json().find(item => item.idCampanha === id);",
+              "pm.test('Campanha ativa com a meta editada', function () {",
+              "    pm.expect(campanha).to.include({ metaFinanceira: 1000 });",
+              "});",
+              "const tentativa = Number(pm.variables.get('tentativa100') || 0);",
+              "if (campanha && campanha.totalArrecadado < 100 && tentativa < 20) {",
+              "    pm.variables.set('tentativa100', tentativa + 1);",
+              "    pm.execution.setNextRequest(pm.info.requestId);",
+              "    setTimeout(function () {}, 500);",
+              "} else {",
+              "    pm.test('Total de R$ 100 processado pelo Worker', function () {",
+              "        pm.expect(campanha.totalArrecadado).to.equal(100);",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08 | Doar R$ 50",
+      "request": {
+        "method": "POST",
+        "description": "Na demonstração manual, pause o Worker antes de enviar. Observe o evento na fila doacoes.v1.",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{tokenDoador}}"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/doacoes",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "doacoes"
+          ]
+        },
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"idCampanha\": {{idCampanha}},\n  \"valorDoacao\": 50\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 202', function () { pm.response.to.have.status(202); });",
+              "pm.test('Intenção publicada com identificador', function () {",
+              "    const id = pm.response.json().idDoacao;",
+              "    pm.expect(id).to.be.a('string').and.not.empty;",
+              "    pm.environment.set('idDoacao50', id);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 | Consultar R$ 150",
+      "request": {
+        "method": "GET",
+        "description": "Retome o Worker e confira o total final. Se necessário, repita este GET.",
+        "auth": {
+          "type": "noauth"
+        },
+        "header": [
+          {
+            "key": "Accept",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/api/campanhas",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "api",
+            "campanhas"
+          ]
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const id = Number(pm.environment.get('idCampanha'));",
+              "const campanha = pm.response.json().find(item => item.idCampanha === id);",
+              "pm.test('Campanha ativa com a meta editada', function () {",
+              "    pm.expect(campanha).to.include({ metaFinanceira: 1000 });",
+              "});",
+              "const tentativa = Number(pm.variables.get('tentativa150') || 0);",
+              "if (campanha && campanha.totalArrecadado < 150 && tentativa < 20) {",
+              "    pm.variables.set('tentativa150', tentativa + 1);",
+              "    pm.execution.setNextRequest(pm.info.requestId);",
+              "    setTimeout(function () {}, 500);",
+              "} else {",
+              "    pm.test('Total de R$ 150 processado pelo Worker', function () {",
+              "        pm.expect(campanha.totalArrecadado).to.equal(150);",
+              "    });",
+              "}"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

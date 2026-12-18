@@ -1,0 +1,7 @@
+﻿Campanha 12. Cadastro, perfis 401/403, edicao, meta, datas, status e painel conferidos.
+Inicial 100. IdDoacao ae3d78a2-42d8-489f-9f43-d9e9cdc0af83
+Worker parado, HTTP 202, total 100, doacoes.v1 com requeue. {"idDoacao":"ea6614c5-98fb-480d-83a2-a7edb218b88c","idCampanha":12,"idDoador":5,"valorDoacao":50}
+Worker retomado. Total 150.
+Mesma mensagem ea6614c5-98fb-480d-83a2-a7edb218b88c confirmada como duplicada. Total 150.
+Mensagem invalida encaminhada para doacoes.v1.erro.
+RabbitMQ indisponivel. HTTP 503, total 150.

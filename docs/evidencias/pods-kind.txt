@@ -1,0 +1,10 @@
+﻿NAME                             READY   STATUS    RESTARTS        AGE
+api-8658c975c7-6mgrc             1/1     Running   0               66s
+grafana-8bc55b477-dhpkr          1/1     Running   1 (5m28s ago)   9h
+mysql-647dd4cc9f-rk6rm           1/1     Running   1 (5m28s ago)   9h
+prometheus-848896bf5-dnsnt       1/1     Running   1 (5m28s ago)   9h
+rabbitmq-86456d5c7b-vqm9f        1/1     Running   1 (5m28s ago)   9h
+worker-756d587bfd-qnmb9          1/1     Running   0               6s
+zabbix-db-78fcfb5d4b-m4qlm       1/1     Running   1 (5m28s ago)   9h
+zabbix-server-6f96469644-btdbl   1/1     Running   1 (5m28s ago)   9h
+zabbix-web-6664986594-65r2x      1/1     Running   1 (5m28s ago)   9h

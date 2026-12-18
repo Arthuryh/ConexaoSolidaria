@@ -1,0 +1,77 @@
+{
+  "uid": "conexao-solidaria",
+  "title": "Conexão Solidária · Tráfego da API",
+  "tags": ["conexao", "http"],
+  "schemaVersion": 41,
+  "version": 1,
+  "editable": false,
+  "timezone": "browser",
+  "time": { "from": "now-15m", "to": "now" },
+  "refresh": "5s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "Coleta de métricas",
+      "description": "Resultado da última leitura de /metrics pelo Prometheus.",
+      "gridPos": { "x": 0, "y": 0, "w": 8, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "conexao-prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "up{job=\"api\"}", "instant": true, "range": false }
+      ],
+      "options": { "graphMode": "none", "textMode": "value", "colorMode": "background" },
+      "fieldConfig": {
+        "defaults": {
+          "mappings": [
+            { "type": "value", "options": {
+              "0": { "text": "Falhou", "color": "red" },
+              "1": { "text": "Ativa", "color": "green" }
+            } }
+          ]
+        },
+        "overrides": []
+      }
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "Requisições desde o início da API",
+      "description": "O contador volta a zero quando o processo é reiniciado.",
+      "gridPos": { "x": 8, "y": 0, "w": 16, "h": 6 },
+      "datasource": { "type": "prometheus", "uid": "conexao-prometheus" },
+      "targets": [
+        { "refId": "A", "expr": "conexao_http_requisicoes_total{job=\"api\"}", "instant": true, "range": false }
+      ],
+      "options": { "graphMode": "none", "textMode": "value" },
+      "fieldConfig": {
+        "defaults": { "decimals": 0, "color": { "mode": "fixed", "fixedColor": "light-blue" } },
+        "overrides": []
+      }
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "Requisições por minuto",
+      "description": "Taxa média na janela de um minuto, ajustada para reinícios do contador.",
+      "gridPos": { "x": 0, "y": 6, "w": 24, "h": 12 },
+      "datasource": { "type": "prometheus", "uid": "conexao-prometheus" },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "rate(conexao_http_requisicoes_total{job=\"api\"}[1m]) * 60",
+          "legendFormat": "HTTP · req/min",
+          "range": true
+        }
+      ],
+      "fieldConfig": {
+        "defaults": {
+          "min": 0,
+          "decimals": 1,
+          "color": { "mode": "fixed", "fixedColor": "green" },
+          "custom": { "lineWidth": 2, "fillOpacity": 15, "showPoints": "never" }
+        },
+        "overrides": []
+      }
+    }
+  ]
+}

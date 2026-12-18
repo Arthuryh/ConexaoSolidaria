@@ -1,0 +1,56 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: grafana
+spec:
+  replicas: 1
+  selector:
+    matchLabels: { app: grafana }
+  template:
+    metadata:
+      labels: { app: grafana }
+    spec:
+      containers:
+        - name: grafana
+          image: grafana/grafana:12.4.17
+          ports:
+            - containerPort: 3000
+          env:
+            - name: GF_SECURITY_ADMIN_PASSWORD
+              valueFrom:
+                secretKeyRef: { name: conexao-segredos, key: GRAFANA_SENHA }
+            - name: GF_ANALYTICS_REPORTING_ENABLED
+              value: "false"
+            - name: GF_ANALYTICS_CHECK_FOR_UPDATES
+              value: "false"
+          volumeMounts:
+            - name: configuracao
+              mountPath: /etc/grafana/provisioning/datasources/fonte.yaml
+              subPath: fonte.yaml
+              readOnly: true
+            - name: configuracao
+              mountPath: /etc/grafana/provisioning/dashboards/paineis.yaml
+              subPath: paineis.yaml
+              readOnly: true
+            - name: configuracao
+              mountPath: /etc/grafana/paineis/conexao.json
+              subPath: conexao.json
+              readOnly: true
+          readinessProbe:
+            httpGet: { path: /api/health, port: 3000 }
+            periodSeconds: 5
+            timeoutSeconds: 3
+          resources:
+            requests: { cpu: 50m, memory: 128Mi }
+      volumes:
+        - name: configuracao
+          configMap: { name: grafana }
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: grafana
+spec:
+  selector: { app: grafana }
+  ports:
+    - port: 3000

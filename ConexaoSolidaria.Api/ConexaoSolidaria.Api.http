@@ -1,6 +1,79 @@
-@ConexaoSolidaria.Api_HostAddress = http://localhost:5042
+# Selecione o ambiente local após executar scripts/ambiente.ps1 -UserSecrets.
+@emailDoador = ana.exemplo@example.org
 
-GET {{ConexaoSolidaria.Api_HostAddress}}/weatherforecast/
-Accept: application/json
+### 1. Cadastrar uma vez. Se o e-mail já existir, use o login.
+POST {{baseUrl}}/api/doadores
+Content-Type: application/json
+
+{
+  "nomeCompleto": "Ana Exemplo",
+  "email": "{{emailDoador}}",
+  "cpf": "000.000.000-00",
+  "senha": "{{senhaDoador}}"
+}
+
+### 2. Obter JWT do gestor
+# @name gestor
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "{{emailGestor}}", "senha": "{{senhaGestor}}" }
+
+### 3. Criar campanha (ajuste o período se necessário)
+# @name criacao
+POST {{baseUrl}}/api/campanhas
+Authorization: Bearer {{gestor.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "titulo": "Acervo escolar",
+  "descricao": "Livros para a comunidade",
+  "dataInicio": "2026-01-01T00:00:00Z",
+  "dataFim": "2036-12-31T23:59:59Z",
+  "metaFinanceira": 900.00,
+  "status": "Ativa"
+}
+
+### 4. Editar
+PUT {{baseUrl}}/api/campanhas/{{criacao.response.body.$.idCampanha}}
+Authorization: Bearer {{gestor.response.body.$.token}}
+Content-Type: application/json
+
+{
+  "titulo": "Acervo escolar",
+  "descricao": "Livros e material de leitura para a comunidade",
+  "dataInicio": "2026-01-01T00:00:00Z",
+  "dataFim": "2036-12-31T23:59:59Z",
+  "metaFinanceira": 1000.00,
+  "status": "Ativa"
+}
+
+### 5. Obter JWT do doador
+# @name doador
+POST {{baseUrl}}/api/auth/login
+Content-Type: application/json
+
+{ "email": "{{emailDoador}}", "senha": "{{senhaDoador}}" }
+
+### 6. Estabelecer saldo inicial pelo Worker
+POST {{baseUrl}}/api/doacoes
+Authorization: Bearer {{doador.response.body.$.token}}
+Content-Type: application/json
+
+{ "idCampanha": {{criacao.response.body.$.idCampanha}}, "valorDoacao": 100.00 }
+
+### 7. Verificar 100 antes de parar o Worker. Repetir após 8 e ao retomar.
+GET {{baseUrl}}/api/campanhas
+
+### 8. Enviar uma vez com Worker parado
+POST {{baseUrl}}/api/doacoes
+Authorization: Bearer {{doador.response.body.$.token}}
+Content-Type: application/json
+
+{ "idCampanha": {{criacao.response.body.$.idCampanha}}, "valorDoacao": 50.00 }
+
+### 9. Acompanhar saúde e tráfego
+GET {{baseUrl}}/health
 
 ###
+GET {{baseUrl}}/metrics

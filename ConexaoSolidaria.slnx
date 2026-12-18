@@ -1,4 +1,6 @@
 <Solution>
+  <Project Path="ConexaoSolidaria.Contracts/ConexaoSolidaria.Contracts.csproj" />
+  <Project Path="ConexaoSolidaria.Tests/ConexaoSolidaria.Tests.csproj" />
   <Project Path="ConexaoSolidaria.Api/ConexaoSolidaria.Api.csproj" Id="038da6f8-61eb-44d9-8a8c-cf9ab0bf82b0" />
   <Project Path="ConexaoSolidaria.Worker/ConexaoSolidaria.Worker.csproj" Id="cbeb5e38-fecf-4a95-b5bd-92be01715aa3" />
 </Solution>

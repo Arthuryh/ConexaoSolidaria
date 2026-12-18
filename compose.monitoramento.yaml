@@ -1,0 +1,66 @@
+# Use junto com compose.yaml para compartilhar a rede da API.
+x-zabbix: &zabbix
+  DB_SERVER_HOST: zabbix-db
+  POSTGRES_DB: zabbix
+  POSTGRES_USER: zabbix
+  POSTGRES_PASSWORD: ${ZABBIX_DB_PASSWORD:?Defina ZABBIX_DB_PASSWORD no .env}
+
+services:
+  prometheus:
+    image: prom/prometheus:v3.13.7
+    volumes:
+      - ./infra/monitoramento/prometheus.yaml:/etc/prometheus/prometheus.yml:ro
+    ports:
+      - "127.0.0.1:9090:9090"
+
+  grafana:
+    image: grafana/grafana:12.4.17
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_SENHA:?Defina GRAFANA_SENHA no .env}
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    volumes:
+      - ./infra/monitoramento/fonte.yaml:/etc/grafana/provisioning/datasources/fonte.yaml:ro
+      - ./infra/monitoramento/paineis.yaml:/etc/grafana/provisioning/dashboards/paineis.yaml:ro
+      - ./infra/monitoramento/conexao.json:/etc/grafana/paineis/conexao.json:ro
+    ports:
+      - "127.0.0.1:3000:3000"
+
+  zabbix-db:
+    image: postgres:16-alpine
+    environment: *zabbix
+    volumes:
+      - zabbix-dados:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "zabbix", "-d", "zabbix"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+
+  zabbix-server:
+    image: zabbix/zabbix-server-pgsql:alpine-7.0.32
+    environment: *zabbix
+    depends_on:
+      zabbix-db:
+        condition: service_healthy
+      # Renovar as conexoes HTTP quando o Compose substituir os servicos.
+      api:
+        condition: service_started
+        restart: true
+      worker:
+        condition: service_started
+        restart: true
+
+  zabbix-web:
+    image: zabbix/zabbix-web-nginx-pgsql:alpine-7.0.32
+    environment:
+      <<: *zabbix
+      ZBX_SERVER_HOST: zabbix-server
+      PHP_TZ: America/Sao_Paulo
+    depends_on:
+      - zabbix-server
+    ports:
+      - "127.0.0.1:8081:8080"
+
+volumes:
+  zabbix-dados:
